@@ -13,6 +13,8 @@ export const createDelegateValidators = [
   body("contact").optional().isString().isLength({ max: 20 }),
   body("notes").optional().isString(),
   body("status").optional().isIn(["confirmed", "soft_yes", "cold", "lost"]),
+  body("school_id").optional({ nullable: true }).isInt(),
+  body("department_id").optional({ nullable: true }).isInt(),
 ];
 
 export const delegateIdParam = [param("id").isUUID()];

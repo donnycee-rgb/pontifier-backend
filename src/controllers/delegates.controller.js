@@ -52,13 +52,39 @@ export async function listDelegates(req, res, next) {
     next(e);
   }
 }
+// Makes sure the chosen school belongs to the college, and the department belongs to the school.
+async function checkSchoolDepartment({ collegeId, school_id, department_id }) {
+  const schoolId = school_id ? Number(school_id) : null;
+  const departmentId = department_id ? Number(department_id) : null;
+
+  if (schoolId) {
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { collegeId: true } });
+    if (!school || school.collegeId !== Number(collegeId)) {
+      throw new AppError(400, "Selected school does not belong to this college");
+    }
+  }
+  if (departmentId) {
+    if (!schoolId) {
+      throw new AppError(400, "Choose a school before choosing a department");
+    }
+    const dept = await prisma.department.findUnique({ where: { id: departmentId }, select: { schoolId: true } });
+    if (!dept || dept.schoolId !== schoolId) {
+      throw new AppError(400, "Selected department does not belong to this school");
+    }
+  }
+  return { schoolId, departmentId };
+}
+
 export async function createDelegate(req, res, next) {
   try {
-    const { name, college_id, contact, notes, status, reg_number } = req.body;
+    const { name, college_id, contact, notes, status, reg_number, school_id, department_id } = req.body;
+    const { schoolId, departmentId } = await checkSchoolDepartment({ collegeId: college_id, school_id, department_id });
     const row = await insertDelegate({
       name,
       regNumber: reg_number || null,
       collegeId: college_id,
+      schoolId,
+      departmentId,
       contact,
       notes,
       status,

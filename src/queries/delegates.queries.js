@@ -4,6 +4,7 @@ import { prisma } from "../config/db.js";
 const DELEGATE_LIST_SELECT = Prisma.sql`
   SELECT d.id, d.name, d.contact, d.notes, d.status::text AS status, d.college_id, d.created_at, d.updated_at,
          d.reg_number, d.next_follow_up::text AS next_follow_up,
+         d.school_id, d.department_id, sc.name AS school_name, dp.name AS department_name,
          c.name AS college_name, c.code AS college_code,
          (
            SELECT COALESCE(json_agg(json_build_object('id', u.id, 'name', u.name)), '[]'::json)
@@ -18,6 +19,8 @@ const DELEGATE_LIST_SELECT = Prisma.sql`
          ) AS last_contact_date
   FROM delegates d
   JOIN colleges c ON c.id = d.college_id
+  LEFT JOIN schools sc ON sc.id = d.school_id
+  LEFT JOIN departments dp ON dp.id = d.department_id
 `;
 
 function applyListFilters(conditions, filters) {
@@ -76,9 +79,12 @@ export async function selectDelegateById(id) {
   const rows = await prisma.$queryRaw`
     SELECT d.id, d.name, d.contact, d.notes, d.status::text AS status, d.college_id, d.created_at, d.updated_at,
             d.reg_number, d.next_follow_up::text AS next_follow_up,
+            d.school_id, d.department_id, sc.name AS school_name, dp.name AS department_name,
             c.name AS college_name, c.code AS college_code
      FROM delegates d
      JOIN colleges c ON c.id = d.college_id
+     LEFT JOIN schools sc ON sc.id = d.school_id
+     LEFT JOIN departments dp ON dp.id = d.department_id
      WHERE d.id = ${id}::uuid
   `;
   return rows[0] || null;
@@ -92,13 +98,25 @@ export async function selectDelegateCollegeId(delegateId) {
   return d?.collegeId ?? null;
 }
 
-export async function insertDelegate({ name, collegeId, contact, notes, status, addedBy }) {
-  const statusVal =
-    !status || status === "" ? "soft_yes" : status;
+export async function insertDelegate({
+  name,
+  collegeId,
+  schoolId,
+  departmentId,
+  regNumber,
+  contact,
+  notes,
+  status,
+  addedBy,
+}) {
+  const statusVal = !status || status === "" ? "soft_yes" : status;
   const row = await prisma.delegate.create({
     data: {
       name,
       collegeId,
+      schoolId: schoolId ?? null,
+      departmentId: departmentId ?? null,
+      regNumber: regNumber ?? null,
       contact: contact ?? null,
       notes: notes ?? null,
       status: statusVal,
@@ -108,6 +126,9 @@ export async function insertDelegate({ name, collegeId, contact, notes, status, 
       id: true,
       name: true,
       collegeId: true,
+      schoolId: true,
+      departmentId: true,
+      regNumber: true,
       contact: true,
       notes: true,
       status: true,
@@ -118,6 +139,9 @@ export async function insertDelegate({ name, collegeId, contact, notes, status, 
     id: row.id,
     name: row.name,
     college_id: row.collegeId,
+    school_id: row.schoolId,
+    department_id: row.departmentId,
+    reg_number: row.regNumber,
     contact: row.contact,
     notes: row.notes,
     status: row.status,

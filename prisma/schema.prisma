@@ -40,8 +40,36 @@ model College {
   createdAt DateTime @default(now()) @map("created_at")
   users     User[]
   delegates Delegate[]
+  schools   School[]
 
   @@map("colleges")
+}
+
+model School {
+  id        Int          @id @default(autoincrement())
+  name      String       @db.VarChar(100)
+  code      String       @db.VarChar(20)
+  collegeId Int          @map("college_id")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  college     College      @relation(fields: [collegeId], references: [id])
+  departments Department[]
+  delegates   Delegate[]
+
+  @@unique([collegeId, code])
+  @@map("schools")
+}
+
+model Department {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  schoolId  Int      @map("school_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  school    School     @relation(fields: [schoolId], references: [id])
+  delegates Delegate[]
+
+  @@map("departments")
 }
 
 model User {
@@ -82,11 +110,15 @@ model Delegate {
   addedById String?          @map("added_by") @db.Uuid
   regNumber String?          @unique @map("reg_number") @db.VarChar(50)
   nextFollowUp DateTime?     @map("next_follow_up") @db.Date
+  schoolId     Int?          @map("school_id")
+  departmentId Int?          @map("department_id")
   createdAt DateTime         @default(now()) @map("created_at")
   updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
 
-  college  College  @relation(fields: [collegeId], references: [id])
-  addedBy  User?    @relation("DelegateAddedBy", fields: [addedById], references: [id])
+  college    College     @relation(fields: [collegeId], references: [id])
+  school     School?     @relation(fields: [schoolId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+  addedBy    User?       @relation("DelegateAddedBy", fields: [addedById], references: [id])
 
   assignments    DelegateAssignment[]
   dailyRegisters DailyRegister[]
@@ -95,6 +127,8 @@ model Delegate {
   @@index([collegeId])
   @@index([status])
   @@index([nextFollowUp])
+  @@index([schoolId])
+  @@index([departmentId])
   @@map("delegates")
 }
 
