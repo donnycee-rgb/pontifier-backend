@@ -136,23 +136,9 @@ async function main() {
     }
   }
 
-  // ── Admin user ────────────────────────────────────────────────────────────
-  await prisma.user.upsert({
-    where: { email: "admin@campaign.com" },
-    update: {},
-    create: {
-      name: "Javaas Abich",
-      email: "admin@campaign.com",
-      password: "$2b$12$A2XmAo6/LKr8F4AECjLEg.3wEM5iypYkxm4ISW8e2e0VXA6L.H47q",
-      role: "admin",
-      collegeId: null,
-      isFirstLogin: false,
-      isActive: true,
-      createdById: null,
-    },
-  });
+ 
 
-  console.log("✓ Seed complete — colleges, schools, departments, admin user");
+  console.log("✓ Seed complete — colleges, schools, departments");
 }
 
 main()
