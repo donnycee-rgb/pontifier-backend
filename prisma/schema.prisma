@@ -81,6 +81,8 @@ model User {
   collegeId    Int?     @map("college_id")
   isFirstLogin Boolean  @default(true) @map("is_first_login")
   isActive     Boolean  @default(true) @map("is_active")
+  inviteTokenHash String?   @unique @map("invite_token_hash") @db.VarChar(64)
+  inviteExpiresAt DateTime? @map("invite_expires_at")
   createdById  String?  @map("created_by") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")

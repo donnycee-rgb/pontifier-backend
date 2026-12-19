@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
 
-export async function insertUser({ name, email, passwordHash, role, collegeId, createdBy }) {
+export async function insertUser({ name, email, passwordHash, role, collegeId, createdBy, inviteTokenHash, inviteExpiresAt }) {
   const row = await prisma.user.create({
     data: {
       name,
@@ -10,6 +10,8 @@ export async function insertUser({ name, email, passwordHash, role, collegeId, c
       role,
       collegeId: collegeId ?? null,
       createdById: createdBy ?? null,
+      inviteTokenHash: inviteTokenHash ?? null,
+      inviteExpiresAt: inviteExpiresAt ?? null,
     },
     select: {
       id: true,

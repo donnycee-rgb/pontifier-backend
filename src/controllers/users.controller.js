@@ -5,7 +5,9 @@ import {
   setUserActive,
   deleteUserById,
 } from "../queries/users.queries.js";
-import { hashPassword, generateTempPassword } from "../utils/password.utils.js";
+import { hashPassword } from "../utils/password.utils.js";
+import { generateInviteToken, hashInviteToken, inviteExpiry } from "../utils/invite.utils.js";
+import crypto from "node:crypto";
 import { successResponse } from "../utils/response.utils.js";
 import { AppError } from "../utils/appError.js";
 
@@ -29,8 +31,11 @@ export async function createUser(req, res, next) {
     if (role !== "college_manager" && college_id) {
       throw new AppError(400, "college_id must not be set for this role");
     }
-    const plain = generateTempPassword();
-    const passwordHash = await hashPassword(plain);
+    // No password is shared. The account gets an unusable random password and a one-time invite link;
+    // the new member sets their own password through that link.
+    const passwordHash = await hashPassword(crypto.randomBytes(32).toString("hex"));
+    const token = generateInviteToken();
+    const expiresAt = inviteExpiry();
     const row = await insertUser({
       name,
       email,
@@ -38,11 +43,15 @@ export async function createUser(req, res, next) {
       role,
       collegeId: role === "college_manager" ? college_id : null,
       createdBy: req.user.id,
+      inviteTokenHash: hashInviteToken(token),
+      inviteExpiresAt: expiresAt,
     });
+    const base = (process.env.FRONTEND_URL || "").replace(/\/+$/, "");
     res.status(201).json(
       successResponse({
         user: row,
-        temporary_password: plain,
+        invite_url: `${base}/invite/${token}`,
+        invite_expires_at: expiresAt,
       })
     );
   } catch (e) {

@@ -2,6 +2,7 @@ import { prisma } from "../config/db.js";
 import {
   selectUserByEmail,
   selectUserById,
+  selectUserByInviteHash,
   insertRefreshToken,
   selectRefreshTokenRow,
   revokeRefreshToken,
@@ -10,6 +11,56 @@ import { comparePassword, hashPassword } from "../utils/password.utils.js";
 import { signAccessToken, signRefreshToken, verifyRefreshToken, decodeTokenExpiry } from "../utils/jwt.utils.js";
 import { successResponse } from "../utils/response.utils.js";
 import { AppError } from "../utils/appError.js";
+import { hashInviteToken } from "../utils/invite.utils.js";
+
+const INVALID_INVITE = "This invite link is invalid or has expired. Ask the campaign admin for a new one.";
+
+// Checks an invite link and returns who it is for, so the page can greet the new member by name
+export async function getInvite(req, res, next) {
+  try {
+    const row = await selectUserByInviteHash(hashInviteToken(req.params.token));
+    if (!row) {
+      throw new AppError(404, INVALID_INVITE);
+    }
+    res.json(successResponse({ name: row.name, email: row.email }));
+  } catch (e) {
+    next(e);
+  }
+}
+
+// The new member sets their own password through the invite. The link is single use.
+export async function acceptInvite(req, res, next) {
+  try {
+    const row = await selectUserByInviteHash(hashInviteToken(req.params.token));
+    if (!row) {
+      throw new AppError(404, INVALID_INVITE);
+    }
+    const hash = await hashPassword(req.body.new_password);
+    await prisma.user.update({
+      where: { id: row.id },
+      data: {
+        password: hash,
+        isFirstLogin: false,
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+      },
+    });
+
+    const fresh = await selectUserById(row.id);
+    const user = mapUser(fresh);
+    const { accessToken, refreshToken } = await issueTokenPair(fresh);
+    res.status(201).json(
+      successResponse({
+        user,
+        accessToken,
+        refreshToken,
+        requiresPasswordChange: false,
+      })
+    );
+  } catch (e) {
+    next(e);
+  }
+}
 
 function mapUser(u) {
   return {

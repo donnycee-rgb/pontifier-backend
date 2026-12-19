@@ -27,6 +27,19 @@ export async function selectUserByEmail(email) {
   return mapUserRow(u);
 }
 
+// Finds the account behind a still-valid invite (matched by the hash of the token)
+export async function selectUserByInviteHash(tokenHash) {
+  const u = await prisma.user.findFirst({
+    where: {
+      inviteTokenHash: tokenHash,
+      inviteExpiresAt: { gt: new Date() },
+      isActive: true,
+    },
+    include: { college: true },
+  });
+  return mapUserRow(u);
+}
+
 export async function selectUserById(id) {
   const u = await prisma.user.findUnique({
     where: { id },

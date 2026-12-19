@@ -6,6 +6,7 @@ import { requireAuth } from "../middleware/auth.middleware.js";
 import {
   loginValidators,
   changePasswordValidators,
+  acceptInviteValidators,
   refreshValidators,
   logoutValidators,
 } from "../validators/auth.validators.js";
@@ -35,6 +36,9 @@ router.post(
   validateRequest,
   authController.changePassword
 );
+// Invite links are public: the token in the link is the only credential
+router.get("/invite/:token", loginLimiter, authController.getInvite);
+router.post("/invite/:token", loginLimiter, acceptInviteValidators, validateRequest, authController.acceptInvite);
 router.post("/logout", requireAuth, logoutValidators, validateRequest, authController.logout);
 router.get("/me", requireAuth, authController.me);
 
