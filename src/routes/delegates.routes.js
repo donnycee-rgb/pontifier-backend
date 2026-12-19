@@ -7,6 +7,7 @@ import { requireFullAccess } from "../middleware/firstLogin.middleware.js";
 import { isAdmin, isAdminOrCollegeManager, isAnyAuthenticated } from "../middleware/role.middleware.js";
 import {
   listDelegatesValidators,
+  bulkStatusValidators,
   createDelegateValidators,
   delegateIdParam,
   patchDelegateValidators,
@@ -29,6 +30,8 @@ router.get("/export", isAdminOrCollegeManager, delegatesController.exportDelegat
 router.get("/", isAnyAuthenticated, listDelegatesValidators, validateRequest, delegatesController.listDelegates);
 router.post("/", isAdmin, createDelegateValidators, validateRequest, delegatesController.createDelegate);
 router.get("/:id", isAnyAuthenticated, delegateIdParam, validateRequest, delegatesController.getDelegate);
+// Bulk status change. Must come before /:id so "bulk-status" is not read as an id.
+router.patch("/bulk-status", isAdminOrCollegeManager, bulkStatusValidators, validateRequest, delegatesController.bulkStatusUpdate);
 router.patch("/:id", isAdminOrCollegeManager, delegateIdParam, patchDelegateValidators, validateRequest, delegatesController.patchDelegate);
 router.patch("/:id/status", isAdminOrCollegeManager, delegateIdParam, updateStatusValidators, validateRequest, delegatesController.patchDelegateStatus);
 router.post("/:id/assign", isAdmin, delegateIdParam, assignValidators, validateRequest, delegatesController.assignDelegate);

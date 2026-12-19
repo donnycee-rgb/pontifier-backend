@@ -21,16 +21,28 @@ export const patchDelegateValidators = [
   body("name").optional().trim().isLength({ min: 1, max: 255 }),
   body("contact").optional({ nullable: true }).isString().isLength({ max: 20 }),
   body("notes").optional({ nullable: true }).isString(),
+  body("next_follow_up")
+    .optional({ nullable: true })
+    .matches(/^\d{4}-\d{2}-\d{2}$/)
+    .withMessage("next_follow_up must be YYYY-MM-DD"),
   check().custom((value, { req }) => {
     if (
       req.body.name === undefined &&
       req.body.contact === undefined &&
-      req.body.notes === undefined
+      req.body.notes === undefined &&
+      req.body.next_follow_up === undefined
     ) {
-      throw new Error("At least one of name, contact, or notes is required");
+      throw new Error("At least one of name, contact, notes or next_follow_up is required");
     }
     return true;
   }),
+];
+
+export const bulkStatusValidators = [
+  body("delegate_ids").isArray({ min: 1, max: 200 }),
+  body("delegate_ids.*").isUUID(),
+  body("new_status").isIn(["confirmed", "soft_yes", "cold", "lost"]),
+  body("notes").optional({ nullable: true }).isString(),
 ];
 
 export const updateStatusValidators = [

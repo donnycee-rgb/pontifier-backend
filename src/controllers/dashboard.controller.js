@@ -3,13 +3,8 @@ import {
   selectCollegeBreakdown,
   selectDailyActivity,
   selectRecentActivity,
-  selectTopCanvassers,
-  selectBestDays,
-  selectCollegeResponsiveness,
-  selectTeamPerformance,
 } from "../queries/dashboard.queries.js";
 import { successResponse } from "../utils/response.utils.js";
-
 export async function getStats(req, res, next) {
   try {
     const stats = await selectDashboardStats();
@@ -48,6 +43,12 @@ export async function getRecentActivity(req, res, next) {
     next(e);
   }
 }
+import { selectTopCanvassers } from "../queries/dashboard.queries.js";
+import {
+  selectBestDays,
+  selectCollegeResponsiveness,
+  selectTeamPerformance,
+} from "../queries/analytics.queries.js";
 
 export async function getTopCanvassers(req, res, next) {
   try {
@@ -57,8 +58,6 @@ export async function getTopCanvassers(req, res, next) {
     next(e);
   }
 }
-
-// ── New analytics endpoints ───────────────────────────────────────────────
 
 export async function getBestDays(req, res, next) {
   try {
