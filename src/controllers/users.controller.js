@@ -10,7 +10,7 @@ import { generateInviteToken, hashInviteToken, inviteExpiry } from "../utils/inv
 import crypto from "node:crypto";
 import { successResponse } from "../utils/response.utils.js";
 import { AppError } from "../utils/appError.js";
-import { sendInviteEmail } from "../utils/mail.utils.js";
+import { sendInviteEmail, isMailConfigured } from "../utils/mail.utils.js";
 
 
 export async function listUsers(req, res, next) {
@@ -50,16 +50,13 @@ export async function createUser(req, res, next) {
     const base = (process.env.FRONTEND_URL || "").replace(/\/+$/, "");
     const inviteUrl = `${base}/invite/${token}`;
 
-    // Send the invite straight away. If email is not set up or the send fails, the user is still
-    // created and the link is returned so an admin can share it by hand.
-    let emailSent = false;
-    let emailError = null;
-    try {
-      await sendInviteEmail({ name: row.name, email: row.email, link: inviteUrl, expiresAt });
-      emailSent = true;
-    } catch (err) {
-      emailError = err.message || "Email could not be sent";
-      console.error("Invite email failed:", emailError);
+    // The email is sent in the background so creating a member is never held up by the mail server.
+    // The link is returned too, so an admin can always share it by hand.
+    const emailQueued = isMailConfigured();
+    if (emailQueued) {
+      sendInviteEmail({ name: row.name, email: row.email, link: inviteUrl, expiresAt }).catch((err) =>
+        console.error("Invite email failed for", row.email, "-", err.message)
+      );
     }
 
     res.status(201).json(
@@ -67,8 +64,7 @@ export async function createUser(req, res, next) {
         user: row,
         invite_url: inviteUrl,
         invite_expires_at: expiresAt,
-        email_sent: emailSent,
-        email_error: emailError,
+        email_queued: emailQueued,
       })
     );
   } catch (e) {

@@ -5,6 +5,14 @@ import nodemailer from "nodemailer";
 // SMTP_SECURE=true for port 465; leave it unset for STARTTLS on port 587.
 let transporter = null;
 
+// Order: Apps Script web app (sends through Google, over HTTPS), then Resend (HTTPS), then SMTP.
+// Hosts often block SMTP ports, which is why SMTP is the last choice.
+export function isMailConfigured() {
+  if (process.env.APPS_SCRIPT_URL && process.env.APPS_SCRIPT_SECRET) return true;
+  if (process.env.RESEND_API_KEY) return true;
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
 function getTransporter() {
   if (transporter) return transporter;
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE } = process.env;
@@ -16,6 +24,9 @@ function getTransporter() {
     port: Number(SMTP_PORT || 587),
     secure: SMTP_SECURE === "true",
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   });
   return transporter;
 }
@@ -94,11 +105,41 @@ export async function sendInviteEmail({ name, email, link, expiresAt }) {
     "If you did not expect this email, you can ignore it.",
   ].join("\n");
 
-  await getTransporter().sendMail({
-    from: process.env.MAIL_FROM || `"Pontifex · JKUSA 2027" <${process.env.SMTP_USER}>`,
-    to: email,
-    subject: "Your Campaign HQ invite: set your password",
-    text,
-    html: renderInviteHtml({ name, link, expires, logoUrl: `${base}/icons/icon-192.png` }),
-  });
+  const from = process.env.MAIL_FROM || `"Pontifex · JKUSA 2027" <${process.env.SMTP_USER}>`;
+  const subject = "Your Campaign HQ invite: set your password";
+  const html = renderInviteHtml({ name, link, expires, logoUrl: `${base}/icons/icon-192.png` });
+
+  if (process.env.APPS_SCRIPT_URL && process.env.APPS_SCRIPT_SECRET) {
+    const res = await fetch(process.env.APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ secret: process.env.APPS_SCRIPT_SECRET, name, email, link, expires }),
+      redirect: "follow",
+      signal: AbortSignal.timeout(20000),
+    });
+    const data = await res.json().catch(() => null);
+    if (!data || !data.ok) {
+      throw new Error(`Apps Script: ${data?.error || `HTTP ${res.status}`}`);
+    }
+    return;
+  }
+
+  if (process.env.RESEND_API_KEY) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from, to: [email], subject, html, text }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(`Resend ${res.status}: ${detail.slice(0, 200)}`);
+    }
+    return;
+  }
+
+  await getTransporter().sendMail({ from, to: email, subject, text, html });
 }
