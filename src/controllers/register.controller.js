@@ -1,9 +1,10 @@
 import {
-  fetchDelegatesForRegister,
-  selectRegisterEntriesInRange,
+  selectRegisterDelegates,
+  selectRegisterEntries,
   upsertDailyRegister,
   selectRegisterEntryForSocket,
 } from "../queries/register.queries.js";
+import { buildRegisterPayload } from "../utils/register.utils.js";
 import { canAccessDelegate } from "../queries/delegates.queries.js";
 import { successResponse } from "../utils/response.utils.js";
 import { AppError } from "../utils/appError.js";
@@ -61,57 +62,13 @@ export async function getRegister(req, res, next) {
     }
 
     const filters = { college_id: req.query.college_id };
-    const delegates = await fetchDelegatesForRegister(req.user.role, req.user, filters);
-    const ids = delegates.map((d) => d.id);
-    const rows = await selectRegisterEntriesInRange(ids, dateFrom, dateTo);
-    const sorted = [...rows].sort((a, b) => {
-      const au = a.contacted_by === req.user.id ? 1 : 0;
-      const bu = b.contacted_by === req.user.id ? 1 : 0;
-      return au - bu;
-    });
-
-    const byDel = new Map();
-    for (const r of sorted) {
-      if (!byDel.has(r.delegate_id)) byDel.set(r.delegate_id, new Map());
-      const m = byDel.get(r.delegate_id);
-      const key = r.contact_date;
-      const existing = m.get(key);
-      const myId = req.user.id;
-      const merged = existing
-        ? {
-            was_contacted: Boolean(existing.was_contacted || r.was_contacted),
-            outcome: r.contacted_by === myId ? r.outcome : existing.outcome || r.outcome,
-            has_my_entry: Boolean(
-              existing.has_my_entry || (r.contacted_by === myId && r.was_contacted)
-            ),
-          }
-        : {
-            was_contacted: r.was_contacted,
-            outcome: r.outcome,
-            has_my_entry: Boolean(r.contacted_by === myId && r.was_contacted),
-          };
-      m.set(key, merged);
-    }
-
+    // Both lookups run at the same time
+    const [delegates, rows] = await Promise.all([
+      selectRegisterDelegates(req.user.role, req.user, filters),
+      selectRegisterEntries(req.user.role, req.user, filters, dateFrom, dateTo),
+    ]);
     const dates = eachDateInclusive(dateFrom, dateTo);
-    const payloadDelegates = delegates.map((d) => {
-      const entries = {};
-      const dm = byDel.get(d.id) || new Map();
-      for (const dt of dates) {
-        const cell = dm.get(dt);
-        entries[dt] = cell || { was_contacted: false, outcome: null, has_my_entry: false };
-      }
-      return {
-        id: d.id,
-        name: d.name,
-        college: d.college_code,
-        college_name: d.college_name,
-        status: d.status,
-        entries,
-      };
-    });
-
-    res.json(successResponse({ delegates: payloadDelegates, dates }));
+    res.json(successResponse(buildRegisterPayload({ delegates, rows, dates, userId: req.user.id })));
   } catch (e) {
     next(e);
   }
@@ -154,6 +111,7 @@ export async function postRegister(req, res, next) {
       contact_date,
       was_contacted: row.was_contacted,
       outcome: row.outcome,
+      contacted_by: req.user.id,
       contacted_by_name: req.user.name,
     };
     try {

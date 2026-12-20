@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import compression from "compression";
 import morgan from "morgan";
 import rateLimit from "express-rate-limit";
 import { createServer } from "http";
@@ -26,6 +27,8 @@ app.set("trust proxy", 1);
 
 const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
 
+// JSON lists compress about 10x, which is most of the wait on a phone connection
+app.use(compression());
 app.use(helmet());
 app.use(
   cors({

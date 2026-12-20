@@ -18,6 +18,47 @@ export async function fetchDelegatesForRegister(role, user, filters) {
   return selectDelegatesForTeamMember(user.id, f);
 }
 
+// Which delegates this person may see, as a SQL condition. Same rules as the delegates list.
+function scopeCondition(role, user, filters) {
+  const conds = [];
+  if (role === "college_manager") {
+    conds.push(Prisma.sql`d.college_id = ${user.college_id}`);
+  } else if (role !== "admin") {
+    conds.push(
+      Prisma.sql`EXISTS (SELECT 1 FROM delegate_assignments da WHERE da.delegate_id = d.id AND da.team_member_id = ${user.id}::uuid)`
+    );
+  }
+  if (filters.college_id) {
+    conds.push(Prisma.sql`d.college_id = ${Number(filters.college_id)}`);
+  }
+  return conds.length ? Prisma.join(conds, " AND ") : Prisma.sql`TRUE`;
+}
+
+// The register only needs a few columns, so it skips the assignee and last-contact lookups the full list does
+export async function selectRegisterDelegates(role, user, filters) {
+  const scope = scopeCondition(role, user, filters);
+  return prisma.$queryRaw`
+    SELECT d.id, d.name, d.reg_number, d.status::text AS status, c.code AS college_code, c.name AS college_name
+    FROM delegates d
+    JOIN colleges c ON c.id = d.college_id
+    WHERE ${scope}
+    ORDER BY d.name
+  `;
+}
+
+// Entries for the same delegates, found inside the database instead of sending thousands of ids back to it
+export async function selectRegisterEntries(role, user, filters, dateFrom, dateTo) {
+  const scope = scopeCondition(role, user, filters);
+  return prisma.$queryRaw`
+    SELECT dr.delegate_id, dr.contact_date::text AS contact_date, dr.was_contacted,
+           dr.outcome::text AS outcome, dr.contacted_by
+    FROM daily_register dr
+    WHERE dr.contact_date >= ${dateFrom}::date
+      AND dr.contact_date <= ${dateTo}::date
+      AND dr.delegate_id IN (SELECT d.id FROM delegates d WHERE ${scope})
+  `;
+}
+
 export async function selectRegisterEntriesInRange(delegateIds, dateFrom, dateTo) {
   if (!delegateIds.length) return [];
   const idList = Prisma.join(delegateIds.map((id) => Prisma.sql`${id}::uuid`));

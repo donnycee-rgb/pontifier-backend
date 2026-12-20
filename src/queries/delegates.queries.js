@@ -43,7 +43,7 @@ function applyListFilters(conditions, filters) {
 export async function selectDelegatesForAdmin(filters) {
   const conditions = [Prisma.sql`TRUE`];
   applyListFilters(conditions, filters);
-  const whereClause = Prisma.join(conditions, Prisma.sql` AND `);
+  const whereClause = Prisma.join(conditions, " AND ");
   return prisma.$queryRaw`
     ${DELEGATE_LIST_SELECT}
     WHERE ${whereClause}
@@ -54,7 +54,7 @@ export async function selectDelegatesForAdmin(filters) {
 export async function selectDelegatesForCollegeManager(collegeId, filters) {
   const conditions = [Prisma.sql`d.college_id = ${collegeId}`];
   applyListFilters(conditions, filters);
-  const whereClause = Prisma.join(conditions, Prisma.sql` AND `);
+  const whereClause = Prisma.join(conditions, " AND ");
   return prisma.$queryRaw`
     ${DELEGATE_LIST_SELECT}
     WHERE ${whereClause}
@@ -67,7 +67,7 @@ export async function selectDelegatesForTeamMember(teamMemberId, filters) {
     Prisma.sql`EXISTS (SELECT 1 FROM delegate_assignments da0 WHERE da0.delegate_id = d.id AND da0.team_member_id = ${teamMemberId}::uuid)`,
   ];
   applyListFilters(conditions, filters);
-  const whereClause = Prisma.join(conditions, Prisma.sql` AND `);
+  const whereClause = Prisma.join(conditions, " AND ");
   return prisma.$queryRaw`
     ${DELEGATE_LIST_SELECT}
     WHERE ${whereClause}
