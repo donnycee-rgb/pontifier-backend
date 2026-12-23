@@ -114,6 +114,8 @@ model Delegate {
   nextFollowUp DateTime?     @map("next_follow_up") @db.Date
   schoolId     Int?          @map("school_id")
   departmentId Int?          @map("department_id")
+  blocZone     String?       @map("bloc_zone") @db.VarChar(60)
+  isSample     Boolean       @default(false) @map("is_sample")
   createdAt DateTime         @default(now()) @map("created_at")
   updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
 
@@ -158,6 +160,10 @@ model DailyRegister {
   contactDate   DateTime          @map("contact_date") @db.Date
   wasContacted  Boolean           @default(false) @map("was_contacted")
   outcome       RegisterOutcome?
+  channel       String?           @db.VarChar(20)
+  objectionTag  String?           @map("objection_tag") @db.VarChar(30)
+  conviction    String?           @db.VarChar(20)
+  isSample      Boolean           @default(false) @map("is_sample")
   notes         String?
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at")
@@ -179,6 +185,7 @@ model StatusHistory {
   changedById String?  @map("changed_by") @db.Uuid
   changedAt   DateTime @default(now()) @map("changed_at")
   notes       String?
+  isSample    Boolean  @default(false) @map("is_sample")
 
   delegate  Delegate @relation(fields: [delegateId], references: [id], onDelete: Cascade)
   changedBy User?    @relation("StatusChangedBy", fields: [changedById], references: [id])
@@ -199,4 +206,25 @@ model RefreshToken {
   @@index([token])
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+model CampaignConfig {
+  id                    Int       @id @default(1) @db.SmallInt
+  electionDate          DateTime? @map("election_date") @db.Date
+  majorityThreshold     Int?      @map("majority_threshold")
+  defectionDiscountPct  Decimal   @default(15) @map("defection_discount_pct") @db.Decimal(5, 2)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("campaign_config")
+}
+
+model CampaignMilestone {
+  id        Int      @id @default(autoincrement())
+  label     String   @db.VarChar(120)
+  occursOn  DateTime @map("occurs_on") @db.Date
+  kind      String   @default("event") @db.VarChar(30)
+  isSample  Boolean  @default(false) @map("is_sample")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("campaign_milestones")
 }
